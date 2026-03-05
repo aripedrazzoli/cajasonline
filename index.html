@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+<meta charset="UTF-8">
+<title>Sistema de Inventario</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+</head>
+
+<body class="container mt-5">
+
+<h2 class="text-center mb-4">Sistema de Inventario</h2>
+
+<!-- BUSCADOR -->
+
+<input type="text" id="buscador" class="form-control mb-4" placeholder="Buscar producto...">
+
+<!-- FORMULARIO -->
+
+<form id="formProducto" class="mb-4">
+
+<div class="row">
+
+<div class="col">
+<input type="text" id="producto" class="form-control" placeholder="Producto" required>
+</div>
+
+<div class="col">
+<input type="number" id="cantidad" class="form-control" placeholder="Cantidad" required>
+</div>
+
+<div class="col">
+<input type="number" id="precio" class="form-control" placeholder="Precio" required>
+</div>
+
+<div class="col">
+<button class="btn btn-primary">Guardar</button>
+</div>
+
+</div>
+
+</form>
+
+<!-- TABLA -->
+
+<table class="table table-bordered">
+
+<thead class="table-dark">
+
+<tr>
+<th>Código</th>
+<th>Producto</th>
+<th>Cantidad</th>
+<th>Precio</th>
+<th>Total</th>
+<th>Acciones</th>
+</tr>
+
+</thead>
+
+<tbody id="tablaProductos"></tbody>
+
+</table>
+
+<h4 id="totalInventario" class="text-end"></h4>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+
+import {
+getFirestore,
+collection,
+addDoc,
+getDocs,
+deleteDoc,
+doc,
+updateDoc
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+
+apiKey: "TU_API_KEY",
+authDomain: "TU_PROYECTO.firebaseapp.com",
+projectId: "TU_PROYECTO",
+storageBucket: "TU_PROYECTO.appspot.com",
+messagingSenderId: "XXXX",
+appId: "XXXX"
+
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let editando = null;
+
+const tabla = document.getElementById("tablaProductos");
+const buscador = document.getElementById("buscador");
+
+async function cargarProductos(){
+
+tabla.innerHTML="";
+let totalInventario = 0;
+
+const querySnapshot = await getDocs(collection(db,"productos"));
+
+querySnapshot.forEach((docu)=>{
+
+let data = docu.data();
+
+let total = data.cantidad * data.precio;
+
+totalInventario += total;
+
+tabla.innerHTML += `
+<tr>
+<td>${data.codigo}</td>
+<td>${data.producto}</td>
+<td>${data.cantidad}</td>
+<td>${data.precio}</td>
+<td>${total}</td>
+
+<td>
+
+<button class="btn btn-warning btn-sm" onclick="editarProducto('${docu.id}','${data.producto}',${data.cantidad},${data.precio})">
+Editar
+</button>
+
+<button class="btn btn-danger btn-sm" onclick="eliminarProducto('${docu.id}')">
+Eliminar
+</button>
+
+</td>
+
+</tr>
+`;
+
+});
+
+document.getElementById("totalInventario").innerHTML =
+"Valor total del inventario: $" + totalInventario;
+
+}
+
+window.eliminarProducto = async function(id){
+
+await deleteDoc(doc(db,"productos",id));
+
+cargarProductos();
+
+}
+
+window.editarProducto = function(id,producto,cantidad,precio){
+
+document.getElementById("producto").value = producto;
+document.getElementById("cantidad").value = cantidad;
+document.getElementById("precio").value = precio;
+
+editando = id;
+
+}
+
+document.getElementById("formProducto").addEventListener("submit",async(e)=>{
+
+e.preventDefault();
+
+let producto = document.getElementById("producto").value;
+let cantidad = parseInt(document.getElementById("cantidad").value);
+let precio = parseInt(document.getElementById("precio").value);
+
+if(editando){
+
+await updateDoc(doc(db,"productos",editando),{
+
+producto,
+cantidad,
+precio
+
+});
+
+editando=null;
+
+}else{
+
+const querySnapshot = await getDocs(collection(db,"productos"));
+
+let codigo = querySnapshot.size + 1;
+
+await addDoc(collection(db,"productos"),{
+
+codigo,
+producto,
+cantidad,
+precio
+
+});
+
+}
+
+document.getElementById("formProducto").reset();
+
+cargarProductos();
+
+});
+
+buscador.addEventListener("keyup",function(){
+
+let filtro = buscador.value.toLowerCase();
+let filas = tabla.getElementsByTagName("tr");
+
+for(let fila of filas){
+
+let texto = fila.innerText.toLowerCase();
+
+fila.style.display = texto.includes(filtro) ? "" : "none";
+
+}
+
+});
+
+cargarProductos();
+
+</script>
+
+</body>
+</html>
